@@ -106,7 +106,7 @@ jobs:
           cache-from: type=gha
 
       - name: 10. Installation de Sigstore Cosign
-        uses: sigstore/cosign-installer@v4.1.3
+        uses: sigstore/cosign-installer@v4.1.4
 
       - name: 11. Signature Keyless (OIDC) et Attestation SBOM
         env:
