@@ -293,7 +293,7 @@ Traefik dans votre cluster supporte **deux syntaxes** (toutes deux bénéficient
      - `traefik.ingress.kubernetes.io/router.entrypoints: websecure`
      - `traefik.ingress.kubernetes.io/router.tls: "true"`
    - `host: <nom>.lab.sysdev.ca`
-2. **Syntaxe avancée CRD Traefik `IngressRoute` (ex. [`traefik-dashboard`](../cluster/infrastructure/configs/pki-letsencrypt.yaml)) :**
+2. **Syntaxe avancée CRD Traefik `IngressRoute` (ex. [`traefik-dashboard`](pki-letsencrypt.yaml)) :**
    Indispensable lorsque vous voulez utiliser des fonctions avancées de Traefik comme des règles de routage complexes (`Host(...) && PathPrefix(...)`) ou des **Middlewares** (réécriture d'URL `StripPrefix`, authentification `BasicAuth`, limitation de débit `RateLimit`, en-têtes de sécurité HSTS) :
    ```yaml
    apiVersion: traefik.io/v1alpha1

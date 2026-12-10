@@ -61,3 +61,62 @@ spec:
     - expression: >-
         (images.containers + images.initContainers + images.ephemeralContainers).map(image, verifyImageSignatures(image, [attestors.cosignkeyless])).all(e, e > 0)
       message: "Signature OIDC Sigstore Cosign absente ou invalide : l'image doit être signée par le workflow officiel supply-chain.yml."
+---
+# 3. Politique Zero-Trust d'Admission CEL : restreint le namespace 'blog' au dépôt GHCR blog-devsecops
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-registries-blog
+spec:
+  validationActions:
+    - Deny
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: blog
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+  variables:
+    - name: allContainers
+      expression: >-
+        object.spec.containers +
+        object.spec.?initContainers.orValue([]) +
+        object.spec.?ephemeralContainers.orValue([])
+  validations:
+    - expression: >-
+        variables.allContainers.all(c, c.image.startsWith("ghcr.io/milenko5/blog-devsecops"))
+      message: "Registre non autorisé : seules les images signées issues de ghcr.io/milenko5/blog-devsecops sont admises dans le namespace blog."
+---
+# 4. Politique Zero-Trust de Vérification Cryptographique pour le blog Hugo (Cosign Keyless OIDC)
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: verify-signed-images-blog
+spec:
+  validationActions:
+    - Deny
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: blog
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+  matchImageReferences:
+    - glob: "ghcr.io/milenko5/blog-devsecops*"
+  attestors:
+    - name: cosignkeyless-blog
+      cosign:
+        keyless:
+          identities:
+            - issuer: "https://token.actions.githubusercontent.com"
+              subjectRegExp: "^https://github\\.com/[Mm]ilenko5/blog-devsecops/\\.github/workflows/.*@refs/heads/main$"
+  validations:
+    - expression: >-
+        (images.containers + images.initContainers + images.ephemeralContainers).map(image, verifyImageSignatures(image, [attestors.cosignkeyless-blog])).all(e, e > 0)
+      message: "Signature OIDC Sigstore Cosign absente ou invalide : l'image doit être signée par le dépôt Milenko5/blog-devsecops (branche main)."

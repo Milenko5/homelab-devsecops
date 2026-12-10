@@ -146,7 +146,7 @@ done
 
 ### 4.2 Clé GPG dédiée à la signature des commits Git et vérification FluxCD
 
-Le Ruleset GitHub (`github.tf`) et le contrôleur FluxCD exigent que 100 % des commits et des tags soient signés avec une clé GPG valide. Vous pouvez utiliser le script d'automatisation [`./scripts/gererGPGKeys.sh`](../scripts/gererGPGKeys.sh) ou configurer manuellement votre clé :
+Le Ruleset GitHub (`github.tf`) et le contrôleur FluxCD exigent que 100 % des commits et des tags soient signés avec une clé GPG valide. Vous pouvez utiliser le script d'automatisation [`./scripts/gererGPGKeys.sh`](gererGPGKeys.sh) ou configurer manuellement votre clé :
 
 ```bash
 # 1. Identifiez l'ID long (16 caractères hexadécimaux) et l'email de votre clé GPG
