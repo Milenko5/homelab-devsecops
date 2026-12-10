@@ -5,3 +5,4 @@ resources:
   - namespace.yaml
   - external-secret.yaml
   - demo-app/deployment.yaml
+  - blog/deployment.yaml

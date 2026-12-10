@@ -127,18 +127,18 @@ homelab-devsecops/
 
 ## 📚 Documentation & Décisions Architecturales (ADR)
 
-- 🚀 **[Guide d'amorçage (Jour 0) et Runbook d'initialisation](docs/bootstrap-guide.md)**
-- 🛠️ **[Guide d'Administration & Usage au Quotidien (Jour 2)](docs/guide-administration-quotidienne.md)** *(ajout/suppression d'apps, CPU/RAM, scaling, Traefik, certificats TLS, Vault/ESO, DRBD 9, dépannage)*
-- 🧠 **[Référence Architecturale Complète & Anatomie du Dépôt](docs/reference-architecture-et-fichiers.md)** *(liens entre composants, 4 diagrammes de séquence MermaidJS, explication de chaque fichier)*
+- 🚀 **[Guide d'amorçage (Jour 0) et Runbook d'initialisation](bootstrap-guide.md)**
+- 🛠️ **[Guide d'Administration & Usage au Quotidien (Jour 2)](guide-administration-quotidienne.md)** *(ajout/suppression d'apps, CPU/RAM, scaling, Traefik, certificats TLS, Vault/ESO, DRBD 9, dépannage)*
+- 🧠 **[Référence Architecturale Complète & Anatomie du Dépôt](reference-architecture-et-fichiers.md)** *(liens entre composants, 4 diagrammes de séquence MermaidJS, explication de chaque fichier)*
 
 | Référence | Décision Architecturale | Statut |
 | :--- | :--- | :--- |
-| **[ADR-0001](docs/Architecture%20Decision%20Records/ADR-0001-choix-architecture-materielle.md)** | Choix de l'architecture matérielle x86_64 dédiée (3 × 16 Go) et séparation des responsabilités | Accepté |
-| **[ADR-0002](docs/Architecture%20Decision%20Records/ADR-0002-choix-hyperviseur.md)** | Sélection de l'hyperviseur léger **Incus 7.5** (conteneurs système LXC) | Accepté |
-| **[ADR-0003](docs/Architecture%20Decision%20Records/ADR-0003-strategie-automatisation.md)** | Stratégie d'automatisation découplée (**Ansible**, **OpenTofu** avec chiffrement d'état AES-GCM, **FluxCD**) | Accepté |
-| **[ADR-0004](docs/Architecture%20Decision%20Records/ADR-0004-reseau-cni-et-loadbalancing-cilium.md)** | Remplacement du CNI et de `kube-proxy` par **Cilium eBPF** et équilibrage de charge **L2 Announcements** | Accepté |
-| **[ADR-0005](docs/Architecture%20Decision%20Records/ADR-0005-pki-et-certificats-dns01.md)** | Gestion automatisée de la PKI en environnement privé (**Cert-Manager** + Let's Encrypt **DNS-01 Cloudflare**) | Accepté |
-| **[ADR-0006](docs/Architecture%20Decision%20Records/ADR-0006-gestion-dynamique-secrets-vault.md)** | Gestion dynamique des secrets d'entreprise (**HashiCorp Vault** Raft HA & **External Secrets Operator**) | Accepté |
-| **[ADR-0007](docs/Architecture%20Decision%20Records/ADR-0007-securite-chaine-approvisionnement.md)** | Sécurité de la Supply Chain (**GPG**, **Gitleaks**, **Checkov**, **Anchore Syft/Grype**, **Cosign**, **Kyverno**) | Accepté |
-| **[ADR-0008](docs/Architecture%20Decision%20Records/ADR-0008-stockage-distribue.md)** | Système de stockage distribué en espace noyau (**Piraeus Operator v2 / LINSTOR & DRBD 9**) | Accepté |
-| **[ADR-0009](docs/Architecture%20Decision%20Records/ADR-0009-environnement-administration.md)** | Environnement d'administration isolé, reproductible et vérifié par SHA-256 (**DevContainer**) | Accepté |
+| **[ADR-0001](ADR-0001-choix-architecture-materielle.md)** | Choix de l'architecture matérielle x86_64 dédiée (3 × 16 Go) et séparation des responsabilités | Accepté |
+| **[ADR-0002](ADR-0002-choix-hyperviseur.md)** | Sélection de l'hyperviseur léger **Incus 7.5** (conteneurs système LXC) | Accepté |
+| **[ADR-0003](ADR-0003-strategie-automatisation.md)** | Stratégie d'automatisation découplée (**Ansible**, **OpenTofu** avec chiffrement d'état AES-GCM, **FluxCD**) | Accepté |
+| **[ADR-0004](ADR-0004-reseau-cni-et-loadbalancing-cilium.md)** | Remplacement du CNI et de `kube-proxy` par **Cilium eBPF** et équilibrage de charge **L2 Announcements** | Accepté |
+| **[ADR-0005](ADR-0005-pki-et-certificats-dns01.md)** | Gestion automatisée de la PKI en environnement privé (**Cert-Manager** + Let's Encrypt **DNS-01 Cloudflare**) | Accepté |
+| **[ADR-0006](ADR-0006-gestion-dynamique-secrets-vault.md)** | Gestion dynamique des secrets d'entreprise (**HashiCorp Vault** Raft HA & **External Secrets Operator**) | Accepté |
+| **[ADR-0007](ADR-0007-securite-chaine-approvisionnement.md)** | Sécurité de la Supply Chain (**GPG**, **Gitleaks**, **Checkov**, **Anchore Syft/Grype**, **Cosign**, **Kyverno**) | Accepté |
+| **[ADR-0008](ADR-0008-stockage-distribue.md)** | Système de stockage distribué en espace noyau (**Piraeus Operator v2 / LINSTOR & DRBD 9**) | Accepté |
+| **[ADR-0009](ADR-0009-environnement-administration.md)** | Environnement d'administration isolé, reproductible et vérifié par SHA-256 (**DevContainer**) | Accepté |
