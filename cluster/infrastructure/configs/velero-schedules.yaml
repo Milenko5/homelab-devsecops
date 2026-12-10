@@ -14,6 +14,7 @@ spec:
       - authentik
       - monitoring
       - demo-app
+      - mealie
     defaultVolumesToFsBackup: true
     storageLocation: default
     ttl: 336h0m0s

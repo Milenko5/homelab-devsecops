@@ -1,0 +1,379 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mealie
+---
+# 1. Stockage persistant répliqué DRBD 9 pour le modèle GGUF et l'encodeur visuel (mmproj)
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: llama-models-pvc
+  namespace: mealie
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: piraeus-storage-replicated
+  resources:
+    requests:
+      storage: 5Gi
+---
+# 2. Déploiement llama.cpp (llama-server) optimisé CPU-only pour i5-7500T (4 cœurs / 12 Go RAM LXC)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llama-server
+  namespace: mealie
+  annotations:
+    checkov.io/skip1: "CKV_K8S_43=Images officielles suivies par tag versionné/canal (curlimages/curl:8.12.1 et llama.cpp:server)"
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: llama-server
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: llama-server
+      annotations:
+        # Exclut le cache du modèle HuggingFace (re-téléchargeable) des sauvegardes quotidiennes Velero
+        backup.velero.io/backup-volumes-excludes: models-data
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      # Télécharge le modèle Qwen 3.5 2B et son projecteur visuel (mmproj) de manière atomique une seule fois
+      initContainers:
+        - name: model-downloader
+          image: curlimages/curl:8.12.1
+          imagePullPolicy: Always
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              if [ ! -f /models/Qwen3.5-2B-Q4_K_M.gguf ]; then
+                echo "Téléchargement de Qwen3.5-2B-Q4_K_M.gguf..."
+                curl -fSL -o /models/Qwen3.5-2B-Q4_K_M.gguf.tmp \
+                  "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf"
+                mv /models/Qwen3.5-2B-Q4_K_M.gguf.tmp /models/Qwen3.5-2B-Q4_K_M.gguf
+              fi
+              if [ ! -f /models/mmproj-F16.gguf ]; then
+                echo "Téléchargement de mmproj-F16.gguf..."
+                curl -fSL -o /models/mmproj-F16.gguf.tmp \
+                  "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/mmproj-F16.gguf"
+                mv /models/mmproj-F16.gguf.tmp /models/mmproj-F16.gguf
+              fi
+              ls -lh /models/
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          volumeMounts:
+            - name: models-data
+              mountPath: /models
+      containers:
+        - name: llama-server
+          image: ghcr.io/ggml-org/llama.cpp:server
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+              name: http
+              protocol: TCP
+          args:
+            - "--model"
+            - "/models/Qwen3.5-2B-Q4_K_M.gguf"
+            - "--mmproj"
+            - "/models/mmproj-F16.gguf"
+            - "--alias"
+            - "qwen3.5-2b"
+            - "--host"
+            - "0.0.0.0"
+            - "--port"
+            - "8080"
+            # --- Optimisations CPU-only & empreinte mémoire minimale ---
+            - "--ctx-size"
+            - "4096"
+            - "--parallel"
+            - "1"
+            - "--threads"
+            - "3" # Laisse 1 cœur physique libre pour l'OS et Kubernetes
+            - "--cache-type-k"
+            - "q8_0"
+            - "--cache-type-v"
+            - "q8_0"
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 500m
+              memory: 2Gi
+            limits:
+              cpu: 3200m # Plafonne à ~3,2 cœurs sur les 4 du i5-7500T
+              memory: 3Gi
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            failureThreshold: 5
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            failureThreshold: 12
+          volumeMounts:
+            - name: models-data
+              mountPath: /models
+              readOnly: true
+            - name: tmp-dir
+              mountPath: /tmp
+      volumes:
+        - name: models-data
+          persistentVolumeClaim:
+            claimName: llama-models-pvc
+        - name: tmp-dir
+          emptyDir:
+            medium: Memory
+            sizeLimit: 64Mi
+---
+# 3. Service interne llama-server (API compatible OpenAI)
+apiVersion: v1
+kind: Service
+metadata:
+  name: llama-server
+  namespace: mealie
+spec:
+  selector:
+    app.kubernetes.io/name: llama-server
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP
+  type: ClusterIP
+---
+# Micro-segmentation llama-server : seul le pod Mealie peut interroger le LLM sur le port 8080
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: llama-server-netpol
+  namespace: mealie
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: llama-server
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: mealie
+      ports:
+        - protocol: TCP
+          port: 8080
+---
+# 4. Stockage persistant répliqué DRBD 9 (3x) pour la base SQLite et les photos de Mealie
+#    Sauvegardé automatiquement chaque nuit sur Cloudflare R2 par Velero + Kopia
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mealie-data-pvc
+  namespace: mealie
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: piraeus-storage-replicated
+  resources:
+    requests:
+      storage: 5Gi
+---
+# 5. Déploiement Mealie connecté à llama-server (Texte + Vision/Photos)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mealie
+  namespace: mealie
+  annotations:
+    checkov.io/skip1: "CKV_K8S_14=Image officielle Mealie suivie sur le tag stable latest pour ce service personnel"
+    checkov.io/skip2: "CKV_K8S_43=Image officielle Mealie suivie sur le tag stable latest"
+    checkov.io/skip3: "CKV_K8S_22=L'entrypoint officiel Mealie nécessite l'écriture de fichiers temporaires runtime dans le conteneur"
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: mealie
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mealie
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: mealie
+          image: ghcr.io/mealie-recipes/mealie:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 9000
+              name: http
+              protocol: TCP
+          env:
+            - name: PUID
+              value: "10001"
+            - name: PGID
+              value: "10001"
+            - name: ALLOW_SIGNUP
+              value: "true" # Passer à "false" une fois votre compte administrateur créé
+            - name: TZ
+              value: "America/Toronto"
+            - name: BASE_URL
+              value: "https://repas.lab.sysdev.ca"
+            # --- Configuration LLM Local (llama.cpp) ---
+            - name: OPENAI_BASE_URL
+              value: "http://llama-server.mealie.svc.cluster.local:8080/v1"
+            - name: OPENAI_API_KEY
+              value: "no-key-needed"
+            - name: OPENAI_MODEL
+              value: "qwen3.5-2b"
+            - name: OPENAI_ENABLE_IMAGE_SERVICES
+              value: "true"
+            - name: OPENAI_REQUEST_TIMEOUT
+              value: "180"
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+            readOnlyRootFilesystem: false
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: 1000m
+              memory: 1Gi
+          livenessProbe:
+            httpGet:
+              path: /api/app/about
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 30
+            failureThreshold: 5
+          readinessProbe:
+            httpGet:
+              path: /api/app/about
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 6
+          volumeMounts:
+            - name: mealie-data
+              mountPath: /app/data
+      volumes:
+        - name: mealie-data
+          persistentVolumeClaim:
+            claimName: mealie-data-pvc
+---
+# 6. Service interne Mealie
+apiVersion: v1
+kind: Service
+metadata:
+  name: mealie
+  namespace: mealie
+spec:
+  selector:
+    app.kubernetes.io/name: mealie
+  ports:
+    - name: http
+      port: 9000
+      targetPort: http
+      protocol: TCP
+  type: ClusterIP
+---
+# Micro-segmentation Mealie : trafic entrant autorisé uniquement depuis Traefik sur le port 9000
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mealie-netpol
+  namespace: mealie
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: mealie
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+      ports:
+        - protocol: TCP
+          port: 9000
+---
+# 7. Exposition HTTPS (https://repas.lab.sysdev.ca) via Traefik Wildcard *.lab.sysdev.ca
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: mealie-ingress
+  namespace: mealie
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: repas.lab.sysdev.ca
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: mealie
+                port:
+                  number: 9000
