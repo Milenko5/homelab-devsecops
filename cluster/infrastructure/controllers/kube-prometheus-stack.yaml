@@ -151,6 +151,9 @@ spec:
                   storage: 1Gi
     grafana:
       enabled: true
+      # Indispensable avec un PVC ReadWriteOnce (DRBD 9) pour éviter le deadlock Multi-Attach lors des upgrades
+      deploymentStrategy:
+        type: Recreate
       admin:
         existingSecret: grafana-admin-credentials
         userKey: admin-user

@@ -181,7 +181,8 @@ if kubectl cluster-info >/dev/null 2>&1; then
   # ---------------------------------------------------------------------------
   # 4. GITOPS FLUXCD (GPG + SOPS + HELMRELEASES)
   # ---------------------------------------------------------------------------
-  ks_bad=$(kubectl get kustomizations.kustomize.toolkit.fluxcd.io -A --no-headers 2>/dev/null | awk '$4!="True"{print $2"("$4")"}')
+  ks_json=$(kubectl get kustomizations.kustomize.toolkit.fluxcd.io -A -o json 2>/dev/null || echo '{"items":[]}')
+  ks_bad=$(echo "$ks_json" | jq -r '.items[] | select((.status.conditions // [] | map(select(.type=="Ready")) | .[0].status) != "True") | "\(.metadata.name)(\(.status.conditions // [] | map(select(.type=="Ready")) | .[0].reason // "Unknown"))"')
   if [[ -z "$ks_bad" ]]; then
     ks_rev=$(kubectl get gitrepository flux-system -n flux-system -o jsonpath='{.status.artifact.revision}' 2>/dev/null | cut -c1-18)
     add_result "3. GitOps Flux" "Kustomizations & GPG" "OK" "Toutes Ready (rev: ${ks_rev:-ok})"
@@ -190,8 +191,9 @@ if kubectl cluster-info >/dev/null 2>&1; then
       "Exécutez: flux get ks -A && flux reconcile source git flux-system"
   fi
 
-  hr_bad=$(kubectl get helmreleases.helm.toolkit.fluxcd.io -A --no-headers 2>/dev/null | awk '$4!="True"{print $2"("$4")"}')
-  hr_total=$(kubectl get helmreleases.helm.toolkit.fluxcd.io -A --no-headers 2>/dev/null | wc -l | tr -d ' ')
+  hr_json=$(kubectl get helmreleases.helm.toolkit.fluxcd.io -A -o json 2>/dev/null || echo '{"items":[]}')
+  hr_total=$(echo "$hr_json" | jq '.items | length')
+  hr_bad=$(echo "$hr_json" | jq -r '.items[] | select((.status.conditions // [] | map(select(.type=="Ready")) | .[0].status) != "True") | "\(.metadata.name)(\(.status.conditions // [] | map(select(.type=="Ready")) | .[0].reason // "Unknown"))"')
   if [[ -z "$hr_bad" ]]; then
     add_result "3. GitOps Flux" "HelmReleases (${hr_total})" "OK" "${hr_total}/${hr_total} déployées et saines"
   else
@@ -291,8 +293,9 @@ if kubectl cluster-info >/dev/null 2>&1; then
       "Déscellez Vault avec la boucle unseal de ~/.ssh/vault-init.json (voir docs/guide-administration-quotidienne.md §6.3)"
   fi
 
-  es_bad=$(kubectl get externalsecret -A --no-headers 2>/dev/null | awk '$6!="True"{print $1"/"$2"("$5")"}')
-  es_total=$(kubectl get externalsecret -A --no-headers 2>/dev/null | wc -l | tr -d ' ')
+  es_json=$(kubectl get externalsecret -A -o json 2>/dev/null || echo '{"items":[]}')
+  es_total=$(echo "$es_json" | jq '.items | length')
+  es_bad=$(echo "$es_json" | jq -r '.items[] | select((.status.conditions // [] | map(select(.type=="Ready")) | .[0].status) != "True") | "\(.metadata.namespace)/\(.metadata.name)(\(.status.conditions // [] | map(select(.type=="Ready")) | .[0].reason // "Unknown"))"')
   if [[ -z "$es_bad" && "$es_total" -gt 0 ]]; then
     add_result "6. Sécurité" "External Secrets (ESO)" "OK" "${es_total}/${es_total} SecretSynced"
   else
