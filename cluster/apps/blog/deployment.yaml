@@ -33,7 +33,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: blog
-          image: ghcr.io/milenko5/blog-devsecops@sha256:1eb6670acb256c99db44eaa6e7ca7f3ba291a817b3343358c65e321223faceee
+          image: ghcr.io/milenko5/blog-devsecops@sha256:825d244222ff4dd5b3900c16992a9ba937f923f7bb70d5b1719cece186a7d5ef
           imagePullPolicy: Always
           ports:
             - name: http
