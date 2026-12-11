@@ -110,7 +110,7 @@ spec:
   matchImageReferences:
     - glob: "ghcr.io/milenko5/blog-devsecops*"
   attestors:
-    - name: cosignkeyless-blog
+    - name: cosignkeylessblog
       cosign:
         keyless:
           identities:
@@ -118,5 +118,5 @@ spec:
               subjectRegExp: "^https://github\\.com/[Mm]ilenko5/blog-devsecops/\\.github/workflows/.*@refs/heads/main$"
   validations:
     - expression: >-
-        (images.containers + images.initContainers + images.ephemeralContainers).map(image, verifyImageSignatures(image, [attestors.cosignkeyless-blog])).all(e, e > 0)
+        (images.containers + images.initContainers + images.ephemeralContainers).map(image, verifyImageSignatures(image, [attestors.cosignkeylessblog])).all(e, e > 0)
       message: "Signature OIDC Sigstore Cosign absente ou invalide : l'image doit être signée par le dépôt Milenko5/blog-devsecops (branche main)."
