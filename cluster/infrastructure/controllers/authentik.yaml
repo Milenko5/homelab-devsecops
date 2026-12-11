@@ -160,6 +160,8 @@ spec:
         database: authentik
         existingSecret: authentik-secrets
       primary:
+        extendedConfiguration: |
+          max_connections = 300
         persistence:
           enabled: true
           storageClass: piraeus-storage-replicated

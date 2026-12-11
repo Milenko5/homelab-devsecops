@@ -107,7 +107,7 @@ homelab-devsecops/
 ├── infrastructure/
 │   ├── ansible/                    # Niveau 0 (Hôtes Ubuntu 26.04, DRBD 9 DKMS, Incus 7.5) & Niveau 2 (Quorum K3s HA + Cilium)
 │   └── terraform/                  # Niveau 1 : API Incus (main.tf), Rulesets & Permissions GitHub (github.tf), DNS Cloudflare/AdGuard (dns.tf)
-└── scripts/                        # Utilitaires (gestion clés GPG, chiffrement mémoire SOPS Cloudflare, Vault Kubernetes Auth)
+└── scripts/                        # Utilitaires (gestion clés GPG, chiffrement SOPS Cloudflare, Vault K8s Auth, diagnostic santé 8 couches)
 ```
 
 ---
@@ -118,6 +118,8 @@ homelab-devsecops/
 | :--- | :--- | :--- |
 | **Authentik SSO** | `https://auth.lab.sysdev.ca` | Portail d'identité SSO & ForwardAuth (protège Traefik Dashboard & Hubble UI), secrets Vault/ESO |
 | **Application Zero-Trust** | `https://demo.lab.sysdev.ca` | Go 1.27 `FROM scratch`, signée Cosign OIDC, vérifiée par Kyverno CEL, secrets Vault/ESO |
+| **Blog Hugo (Signé Cosign)** | `https://blog.lab.sysdev.ca` | Site statique Hugo durci (PSA Restricted, NetworkPolicy), signature Cosign OIDC imposée par Kyverno CEL |
+| **Mealie + LLM Local** | `https://repas.lab.sysdev.ca` | Gestionnaire de recettes connecté à `llama.cpp` (`Qwen3.5-2B` texte + vision), persisté DRBD 9 & sauvegardé Velero R2 |
 | **Grafana** | `https://grafana.lab.sysdev.ca` | Observabilité Prometheus/Kubernetes persistée sur DRBD 9, identifiants Vault/ESO |
 | **HashiCorp Vault** | `https://vault.lab.sysdev.ca` | Quorum Raft HA à 3 nœuds sur volumes répliqués DRBD 9 (`3 × 5 Gi`), micro-segmenté par `NetworkPolicy` |
 | **Cilium Hubble UI** | `https://hubble.lab.sysdev.ca` | Observabilité des flux réseau eBPF L3/L4/L7 (protégé par Authentik ForwardAuth) |

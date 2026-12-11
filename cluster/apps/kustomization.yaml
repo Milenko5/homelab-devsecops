@@ -6,3 +6,4 @@ resources:
   - external-secret.yaml
   - demo-app/deployment.yaml
   - blog/deployment.yaml
+  - mealie/deployment.yaml
