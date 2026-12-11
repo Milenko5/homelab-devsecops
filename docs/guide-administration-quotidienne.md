@@ -9,7 +9,17 @@ Ce manuel opérationnel est votre référence complète pour **surveiller, explo
 
 ## 1. Check-up de santé du cluster en 60 secondes
 
-Depuis le terminal de votre **DevContainer**, exécutez ces commandes pour vérifier que chaque couche fonctionne parfaitement :
+### ⚡ Vérification automatisée en 1 commande (Recommandé)
+
+Depuis le terminal de votre **DevContainer**, lancez le script de diagnostic complet (24 contrôles sur 8 couches : hôtes physiques, Incus, VIP HA Keepalived, K3s, Cilium WireGuard, FluxCD, DRBD 9, DNS, PKI, Vault, ESO, Authentik, Kyverno, Alertmanager, Velero R2 et les 8 portails HTTPS) :
+
+```bash
+bash scripts/verifierSanteCluster.sh
+```
+
+### 🔍 Commandes de diagnostic détaillées (couche par couche)
+
+Si vous souhaitez inspecter une couche précise manuellement :
 
 ```bash
 # 1. Santé des 3 nœuds Kubernetes et de la VIP HA Keepalived (172.16.17.220:6443)
